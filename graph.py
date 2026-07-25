@@ -8,12 +8,12 @@ from typing import Annotated
 from langgraph.prebuilt import ToolNode
 from langgraph.graph.message import add_messages
 import os
-from tools import web_search
+from tools import web_search,similar_chats_search
 
 
 load_dotenv()
 
-tools = [web_search]
+tools = [web_search,similar_chats_search]
   
 model_name = os.getenv("MODEL_NAME")
 

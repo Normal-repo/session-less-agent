@@ -62,4 +62,4 @@ while True:
             save_async("assistant", last_message.content)
 
     except Exception as e:
-        print(f"\n❌ Error: {e}")
+        print(f"\n Error: {e}")

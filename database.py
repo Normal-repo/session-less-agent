@@ -92,5 +92,41 @@ def get_recent_context(limit=10):
 
     return context
 
-# def get_similar_chat():
-    
+def get_similar_chats(query: str, k: int = 5):
+
+    try:
+        vector = get_embeddings(query)
+        
+        results = collection.query(
+            query_embeddings=[vector],
+            n_results=k
+        )
+        
+        if not results or not results['ids'] or not results['ids'][0]:
+            return []
+            
+        chat_ids = results['ids'][0]
+        
+        db = SessionLocal()
+        similar_messages = db.query(ChatMessage).filter(ChatMessage.id.in_(chat_ids)).all()
+        db.close()
+        
+        # Keep them in the order of similarity (closest first)
+        msg_dict = {msg.id: msg for msg in similar_messages}
+        
+        context = []
+        for msg_id in chat_ids:
+            if msg_id in msg_dict:
+                msg = msg_dict[msg_id]
+                if msg.role == "user":
+                    context.append(HumanMessage(content=msg.content))
+                elif msg.role == "assistant":
+                    context.append(AIMessage(content=msg.content))
+                elif msg.role == "system":
+                    context.append(SystemMessage(content=msg.content))
+                    
+        return context
+
+    except Exception as e:
+        print(f"Similarity search failed: {e}")
+        return []

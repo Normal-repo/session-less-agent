@@ -24,3 +24,4 @@ jarvis_memory/
 .idea/
 .DS_Store
 *.db
+*.ipynb
