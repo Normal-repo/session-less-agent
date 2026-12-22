@@ -3,7 +3,7 @@ import datetime
 import chromadb
 from sqlalchemy import Column, String, DateTime, Text, create_engine
 from sqlalchemy.orm import sessionmaker, declarative_base
-from embedding import get_embeddings
+from embedding_client import get_embeddings
 from langchain_core.messages import (
     HumanMessage,
     AIMessage,
@@ -118,12 +118,13 @@ def get_similar_chats(query: str, k: int = 5):
         for msg_id in chat_ids:
             if msg_id in msg_dict:
                 msg = msg_dict[msg_id]
+                meta = {"timestamp": msg.timestamp.strftime("%Y-%m-%d %H:%M:%S")} if msg.timestamp else {}
                 if msg.role == "user":
-                    context.append(HumanMessage(content=msg.content))
+                    context.append(HumanMessage(content=msg.content, additional_kwargs=meta))
                 elif msg.role == "assistant":
-                    context.append(AIMessage(content=msg.content))
+                    context.append(AIMessage(content=msg.content, additional_kwargs=meta))
                 elif msg.role == "system":
-                    context.append(SystemMessage(content=msg.content))
+                    context.append(SystemMessage(content=msg.content, additional_kwargs=meta))
                     
         return context
 

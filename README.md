@@ -14,12 +14,15 @@ A session-less conversational AI agent built with **LangChain**, **LangGraph**, 
 
 ## Project Structure
 
-- `main.py`: The entry point for the interactive CLI chat loop. Handles user input, memory retrieval, and invoking the agent graph.
-- `graph.py`: Defines the LangGraph workflow (`StateGraph`), setting up the assistant node, tool execution node, and conditional routing.
-- `database.py`: Manages SQLite and ChromaDB connections. Includes functions to save messages, generate embeddings, and retrieve recent chat context.
-- `embedding.py`: Uses `SentenceTransformer` (`BAAI/bge-m3`) to generate embeddings for chat messages.
+- `start.py`: Single-command launcher that starts `embedding_server.py`, waits for `/health`, launches the Streamlit UI (or CLI with `--cli`), and stops everything cleanly on exit.
+- `embedding_server.py`: FastAPI service that loads the `BAAI/bge-m3` `SentenceTransformer` model once at startup and exposes `/health` and `/embed` endpoints.
+- `embedding_client.py`: Simple HTTP client used by the agent and database layer to check service health and request embeddings from `embedding_server.py`.
+- `frontend/app.py`: Streamlit web chat UI with embedding server health status, semantic memory search, and persistent chat history.
+- `main.py`: The entry point for the interactive CLI chat loop. Checks the embedding service health at startup, retrieves recent context, and invokes the agent graph.
+- `graph.py`: Defines the LangGraph workflow (`StateGraph`) with a `retrieve_memory` RAG node, `assistant` node, and conditional `web_search` tool execution.
+- `database.py`: Manages SQLite and ChromaDB connections. Calls `embedding_client.py` to generate vectors when saving messages or searching similar chats.
 - `model.py`: Initializes the Groq LLM client.
-- `tools.py`: Configures the external tools available to the agent (e.g., Tavily Web Search).
+- `tools.py`: Configures the Tavily Web Search tool available to the agent.
 
 ## Prerequisites
 
@@ -43,18 +46,52 @@ A session-less conversational AI agent built with **LangChain**, **LangGraph**, 
    Create a `.env` file in the root directory and add your API keys and preferred model name:
    ```env
    GROQ_API_KEY=your_groq_api_key_here
-   MODEL_NAME=llama3-groq-70b-8192-tool-use-preview
+   MODEL_NAME=openai/gpt-oss-120b
    TAVILY_API_KEY=your_tavily_api_key_here
+   # Optional (defaults to http://127.0.0.1:8000)
+   EMBEDDING_SERVER_URL=http://127.0.0.1:8000
    ```
 
 ## Usage
 
-Run the agent via the interactive CLI:
+### Quick Start (Single Command)
 
+Start both the embedding server and the Streamlit UI with one command:
 ```bash
-python main.py
+python start.py
 ```
 
-- Type your message and hit Enter. 
-- Type `exit` to quit the session.
-- The agent will automatically retrieve the recent context from the database and can utilize web search if needed to answer your query.
+Or launch the embedding server + terminal CLI instead:
+```bash
+python start.py --cli
+```
+
+Press `Ctrl+C` (or type `exit` in `--cli` mode) to stop all started services cleanly.
+
+### Running Services Separately (Two Terminals)
+
+If you want the embedding model to stay loaded in the background while you restart `main.py` or Streamlit repeatedly, run them in two separate terminals:
+
+1. **Terminal 1 — Start the embedding server**:
+   ```bash
+   python embedding_server.py
+   ```
+   *(Or `uvicorn embedding_server:app --host 127.0.0.1 --port 8000`)*
+
+   Wait until the server finishes loading `BAAI/bge-m3` and logs that Uvicorn is running on `http://127.0.0.1:8000`.
+
+2. **Terminal 2 — Run the CLI agent or the Streamlit frontend**:
+
+   **Option A: CLI agent**:
+   ```bash
+   python main.py
+   ```
+
+   **Option B: Streamlit web UI** (run from the project root):
+   ```bash
+   streamlit run frontend/app.py
+   ```
+
+- Type your message and hit Enter (type `exit` to quit the CLI).
+- You can restart `main.py` or the Streamlit UI as many times as needed without reloading the embedding model.
+- The agent automatically retrieves recent context from SQLite and can use web search or semantic history search (`ChromaDB`) when needed.
